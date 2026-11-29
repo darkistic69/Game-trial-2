@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#080d18" />
+  <meta name="description" content="The Last Seal — a 3D browser fantasy RPG. Explore Elarion, master combat, and decide the fate of the world." />
+  <title>The Last Seal — A Fantasy RPG</title>
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23080d18'/><path d='M32 8 L52 20 L52 44 L32 56 L12 44 L12 20 Z' fill='none' stroke='%23d8b46a' stroke-width='3'/><circle cx='32' cy='32' r='8' fill='%23d8b46a'/></svg>" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "./vendor/three.module.js",
+      "three/": "./vendor/",
+      "three/addons/": "./vendor/addons/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="viewport"></div>
+  <div id="vignette"></div>
+  <div id="hit-flash"></div>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="portrait-ring"><span id="level-badge">1</span></div>
+      <div class="vitals">
+        <div class="vital">
+          <div class="vital-label"><span>HEALTH</span><span id="hp-text">100 / 100</span></div>
+          <div class="bar hp"><div id="hp-fill" class="fill"></div></div>
+        </div>
+        <div class="vital">
+          <div class="vital-label"><span>STAMINA</span><span id="st-text">100 / 100</span></div>
+          <div class="bar st"><div id="st-fill" class="fill"></div></div>
+        </div>
+        <div class="vital">
+          <div class="vital-label"><span>EXPERIENCE</span><span id="xp-text">0 / 100</span></div>
+          <div class="bar xp"><div id="xp-fill" class="fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-top-right">
+      <div class="quest-card">
+        <div class="quest-eyebrow">CURRENT QUEST</div>
+        <div id="quest-title" class="quest-title">A Fading Trail</div>
+        <div id="quest-objective" class="quest-objective">Find the village scholar.</div>
+        <div id="quest-progress" class="quest-progress"></div>
+      </div>
+      <div id="objective-distance" class="objective-distance"></div>
+    </div>
+
+    <div id="boss-bar" class="boss-bar hidden">
+      <div id="boss-name" class="boss-name">THORNFANG</div>
+      <div class="boss-track"><div id="boss-fill"></div></div>
+      <div id="boss-phase" class="boss-phase"></div>
+    </div>
+
+    <div id="crosshair" class="crosshair"><i></i><i></i><i></i><i></i><b></b></div>
+    <div id="lock-marker" class="lock-marker hidden">◈</div>
+
+    <div id="interact-prompt" class="interact-prompt hidden"><kbd>F</kbd><span id="interact-label">Interact</span></div>
+
+    <div class="hud-bottom-left">
+      <div class="potion-slot"><span class="potion-icon">◆</span><div><b id="potion-count">3</b><small>HEALING POTION</small></div><kbd>1</kbd></div>
+      <div id="weapon-label" class="weapon-label">IRON SWORD <span>· LMB light / E heavy</span></div>
+    </div>
+
+    <div class="hud-bottom-right">
+      <div class="hint-line"><kbd>WASD</kbd> Move <kbd>Shift</kbd> Sprint <kbd>Space</kbd> Jump <kbd>Q</kbd> Roll</div>
+      <div class="hint-line"><kbd>LMB</kbd> Attack <kbd>RMB</kbd> Block <kbd>E</kbd> Heavy <kbd>F</kbd> Interact</div>
+      <div class="hint-line"><kbd>I</kbd> Inventory <kbd>M</kbd> Map <kbd>V</kbd> View <kbd>Esc</kbd> Pause</div>
+    </div>
+
+    <div id="toast-stack" class="toast-stack"></div>
+  </div>
+
+  <!-- ============ CINEMATIC ============ -->
+  <div id="cinematic" class="cinematic hidden">
+    <div class="cine-bar top"></div><div class="cine-bar bottom"></div>
+    <div id="cine-title" class="cine-title"></div>
+    <div id="cine-sub" class="cine-sub"></div>
+    <div class="cine-skip">Press <kbd>Esc</kbd> to skip</div>
+  </div>
+
+  <!-- ============ OVERLAY SCREENS ============ -->
+  <div id="overlay" class="overlay">
+
+    <section id="screen-menu" class="screen menu-screen">
+      <div class="menu-emblem">✦</div>
+      <h1 class="game-title"><span>THE LAST</span><em>SEAL</em></h1>
+      <p class="tagline">Five artifacts. One broken promise. The world is running out of time.</p>
+      <div class="menu-buttons">
+        <button id="btn-new" class="btn primary">NEW GAME</button>
+        <button id="btn-continue" class="btn">CONTINUE</button>
+        <button id="btn-settings" class="btn">SETTINGS</button>
+        <button id="btn-lore" class="btn">THE STORY SO FAR</button>
+      </div>
+      <div class="menu-foot">A 3D fantasy RPG · Built with Three.js · Phase 1: Eldoria</div>
+      <div class="menu-hint">Click to focus · Mouse to look · WASD to move</div>
+    </section>
+
+    <section id="screen-settings" class="screen panel-screen hidden">
+      <h2 class="screen-title">SETTINGS</h2>
+      <div class="settings-grid">
+        <label class="setting-row"><span>Graphics quality</span><select id="set-quality"><option value="low">Low — fastest</option><option value="medium">Medium — balanced</option><option value="high">High — best looking</option></select></label>
+        <label class="setting-row"><span>Camera view</span><select id="set-camera-mode"><option value="third">Third person</option><option value="first">First person</option></select></label>
+        <label class="setting-row"><span>Mouse sensitivity</span><input id="set-sensitivity" type="range" min="0.3" max="2.5" step="0.1" /><output id="out-sensitivity">1.0</output></label>
+        <label class="setting-row"><span>Camera distance</span><input id="set-distance" type="range" min="3" max="10" step="0.5" /><output id="out-distance">6.5</output></label>
+        <label class="setting-row"><span>Master volume</span><input id="set-volume" type="range" min="0" max="1" step="0.05" /><output id="out-volume">70%</output></label>
+        <label class="setting-row"><span>Invert mouse Y</span><input id="set-invert" type="checkbox" /></label>
+        <label class="setting-row"><span>Show control hints</span><input id="set-hints" type="checkbox" checked /></label>
+      </div>
+      <p class="panel-note">Changes are applied instantly and saved in your browser.</p>
+      <button id="btn-settings-back" class="btn primary">BACK</button>
+    </section>
+
+    <section id="screen-lore" class="screen panel-screen hidden">
+      <h2 class="screen-title">THE STORY SO FAR</h2>
+      <div class="lore-scroll">
+        <p>They say the world was once sealed from the darkness below. Five artifacts held the lock — one in each continent of Elarion.</p>
+        <p>Your parents vanished hunting for a cure that would save your mother. All you inherited was a broken map, a sword, and a name whispered by every village elder: <em>Malakar</em>.</p>
+        <p>The seal is weakening. Something in the deep is beginning to dream again.</p>
+        <p class="lore-accent">Aldoria · Norvane · Solmara · Vaelora · Aurelith — and a sixth place that no map dares to name.</p>
+      </div>
+      <button id="btn-lore-back" class="btn primary">BACK</button>
+    </section>
+
+    <section id="screen-pause" class="screen panel-screen hidden">
+      <h2 class="screen-title">PAUSED</h2>
+      <div class="menu-buttons compact">
+        <button id="btn-resume" class="btn primary">RESUME</button>
+        <button id="btn-save" class="btn">SAVE GAME</button>
+        <button id="btn-pause-settings" class="btn">SETTINGS</button>
+        <button id="btn-quit" class="btn danger">RETURN TO TITLE</button>
+      </div>
+      <p id="save-status" class="panel-note"></p>
+    </section>
+
+    <section id="screen-death" class="screen panel-screen hidden">
+      <h2 class="screen-title death-title">YOU HAVE FALLEN</h2>
+      <p class="death-line">The forest grows quiet. Your journey is not yet over.</p>
+      <div class="menu-buttons compact">
+        <button id="btn-respawn" class="btn primary">RISE AGAIN</button>
+        <button id="btn-death-quit" class="btn">RETURN TO TITLE</button>
+      </div>
+    </section>
+
+    <section id="screen-inventory" class="screen panel-screen wide hidden">
+      <h2 class="screen-title">INVENTORY</h2>
+      <div class="inventory-layout">
+        <div id="inventory-grid" class="inventory-grid"></div>
+        <div class="inventory-side">
+          <h3 id="inv-name">Iron Sword</h3>
+          <p id="inv-desc">A dependable blade, worn by many adventurers before you.</p>
+          <div id="inv-stats" class="inv-stats"></div>
+          <button id="btn-use-item" class="btn hidden">USE</button>
+          <p class="panel-note">Press <kbd>I</kbd> to close</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-map" class="screen panel-screen wide hidden">
+      <h2 class="screen-title">MAP OF ELARION</h2>
+      <div class="map-layout">
+        <canvas id="world-map" width="640" height="420"></canvas>
+        <div class="map-side">
+          <h3 id="map-region">Eldoria — Land of Beginnings</h3>
+          <p id="map-quest">Find the village scholar.</p>
+          <div id="map-legend" class="map-legend"></div>
+          <p class="panel-note">Press <kbd>M</kbd> to close</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-dialogue" class="screen dialogue-screen hidden">
+      <div class="dialogue-box">
+        <div id="dlg-speaker" class="dlg-speaker">ELDRIN</div>
+        <div id="dlg-text" class="dlg-text"></div>
+        <div id="dlg-choices" class="dlg-choices"></div>
+        <div class="dlg-foot">Click a response or press <kbd>F</kbd> to continue</div>
+      </div>
+    </section>
+
+  </div>
+
+  <div id="loading" class="loading"><div class="loading-mark">✦</div><div>FORGING ELARION…</div></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
